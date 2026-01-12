@@ -1,0 +1,559 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ========================================
+// 用户相关表
+// ========================================
+
+// 用户表
+model User {
+  id            String   @id @default(uuid())
+  openid        String   @unique @db.VarChar(100)
+  unionid       String?  @db.VarChar(100)
+  sessionKey    String?  @db.VarChar(100)
+  
+  // 基础信息
+  nickname      String?  @db.VarChar(100)
+  avatar        String?  @db.VarChar(500)
+  gender        Int      @default(0) @db.TinyInt // 0:未知 1:男 2:女
+  age           Int?     @db.TinyInt
+  phone         String?  @db.VarChar(20)
+  
+  // 身体数据
+  height        Float?   @db.Float // 身高(cm)
+  weight        Float?   @db.Float // 体重(kg)
+  targetWeight  Float?   @db.Float // 目标体重
+  bmi           Float?   @db.Float // BMI 指数
+  
+  // 健康目标
+  healthGoal    String?  @db.VarChar(20) // lose/gain/maintain/healthy
+  dailyCalories Float?   @db.Float // 每日目标热量
+  
+  // 位置信息
+  city          String?  @db.VarChar(50)
+  province      String?  @db.VarChar(50)
+  
+  // 状态
+  status        Int      @default(1) @db.TinyInt // 0:禁用 1:正常
+  lastLoginAt   DateTime?
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // 关联关系
+  preference    UserPreference?
+  dietRecords   DietRecord[]
+  favorites     Favorite[]
+  reviews       Review[]
+  posts         Post[]
+  dietPlans     DietPlan[]
+  feedbacks     Feedback[]
+  
+  @@index([openid])
+  @@index([city])
+  @@index([createdAt])
+  @@map("users")
+}
+
+// 用户偏好表
+model UserPreference {
+  id              String   @id @default(uuid())
+  userId          String   @unique
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // 口味偏好 (JSON: {spicy: 3, sweet: 4, salty: 2, sour: 1, bitter: 0})
+  tastePrefs      Json?
+  
+  // 菜系偏好 (JSON: ["川菜", "粤菜", "日料"])
+  cuisinePrefs    Json?
+  
+  // 食材禁忌/过敏 (JSON: ["海鲜", "花生"])
+  allergens       Json?
+  
+  // 不喜欢的食材 (JSON: ["香菜", "芹菜"])
+  dislikes        Json?
+  
+  // 饮食习惯
+  dietType        String?  @db.VarChar(20) // vegetarian/vegan/halal/keto/normal
+  
+  // 价格偏好
+  priceMin        Int?     // 最低价格
+  priceMax        Int?     // 最高价格
+  
+  // 距离偏好
+  maxDistance     Int?     @default(5) // 最远距离(km)
+  
+  // 用餐场景偏好 (JSON: ["solo", "date", "family"])
+  scenePrefs      Json?
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  @@map("user_preferences")
+}
+
+// ========================================
+// 餐厅相关表
+// ========================================
+
+// 餐厅表
+model Restaurant {
+  id            String   @id @default(uuid())
+  
+  // 基础信息
+  name          String   @db.VarChar(200)
+  logo          String?  @db.VarChar(500)
+  images        Json?    // 环境图片数组
+  description   String?  @db.Text
+  
+  // 位置信息
+  province      String   @db.VarChar(50)
+  city          String   @db.VarChar(50)
+  district      String   @db.VarChar(50)
+  address       String   @db.VarChar(500)
+  latitude      Float    @db.Double // 纬度
+  longitude     Float    @db.Double // 经度
+  
+  // 联系信息
+  phone         String?  @db.VarChar(50)
+  openTime      String?  @db.VarChar(100) // "10:00-22:00"
+  
+  // 分类信息
+  cuisine       String   @db.VarChar(50) // 菜系：川菜、粤菜等
+  category      String?  @db.VarChar(50) // 分类：中餐、西餐等
+  tags          Json?    // 标签数组: ["适合聚餐", "有包间", "环境优雅"]
+  
+  // 价格与评分
+  avgPrice      Int      @default(0) // 人均消费
+  rating        Float    @default(0) @db.Float // 综合评分
+  tasteScore    Float    @default(0) @db.Float // 口味评分
+  envScore      Float    @default(0) @db.Float // 环境评分
+  serviceScore  Float    @default(0) @db.Float // 服务评分
+  
+  // 其他信息
+  parking       Boolean  @default(false) // 是否有停车位
+  wifi          Boolean  @default(false) // 是否有 WiFi
+  privateRoom   Boolean  @default(false) // 是否有包间
+  
+  // 外部平台ID
+  mtShopId      String?  @db.VarChar(50) // 美团ID
+  dpShopId      String?  @db.VarChar(50) // 大众点评ID
+  amapPoiId     String?  @db.VarChar(50) // 高德POI ID
+  
+  // 统计数据
+  viewCount     Int      @default(0) // 浏览次数
+  favoriteCount Int      @default(0) // 收藏次数
+  reviewCount   Int      @default(0) // 评论数
+  
+  // 营业状态
+  isOpen        Boolean  @default(true) // 是否营业中
+  status        Int      @default(1) @db.TinyInt // 0:下架 1:正常
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  // 关联关系
+  dishes        Dish[]
+  reviews       Review[]
+  favorites     Favorite[]
+  dietRecords   DietRecord[]
+  
+  @@index([city, district])
+  @@index([cuisine])
+  @@index([avgPrice])
+  @@index([rating])
+  @@index([latitude, longitude])
+  @@map("restaurants")
+}
+
+// 菜品表
+model Dish {
+  id              String   @id @default(uuid())
+  restaurantId    String
+  restaurant      Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  
+  // 基础信息
+  name            String   @db.VarChar(200)
+  images          Json?    // 图片数组
+  description     String?  @db.Text
+  price           Float    @db.Float
+  originalPrice   Float?   @db.Float // 原价
+  
+  // 营养信息
+  calories        Float?   @db.Float // 卡路里(kcal)
+  protein         Float?   @db.Float // 蛋白质(g)
+  fat             Float?   @db.Float // 脂肪(g)
+  carbs           Float?   @db.Float // 碳水化合物(g)
+  fiber           Float?   @db.Float // 膳食纤维(g)
+  sodium          Float?   @db.Float // 钠(mg)
+  sugar           Float?   @db.Float // 糖(g)
+  
+  // 维生素和矿物质
+  vitaminA        Float?   @db.Float // 维生素A(μg)
+  vitaminC        Float?   @db.Float // 维生素C(mg)
+  calcium         Float?   @db.Float // 钙(mg)
+  iron            Float?   @db.Float // 铁(mg)
+  
+  // 份量信息
+  portionSize     Float?   @db.Float // 标准份量(g)
+  portionUnit     String?  @db.VarChar(20) // 份量单位：份、克、毫升
+  
+  // 标签和分类
+  tags            Json?    // 标签: ["招牌菜", "微辣", "素食", "健身餐"]
+  allergens       Json?    // 过敏原: ["海鲜", "花生"]
+  category        String?  @db.VarChar(50) // 分类：主食、菜品、甜品等
+  
+  // 口味特征
+  spicyLevel      Int      @default(0) @db.TinyInt // 辣度 0-5
+  sweetnessLevel  Int      @default(0) @db.TinyInt // 甜度 0-5
+  
+  // 状态
+  isRecommended   Boolean  @default(false) // 是否推荐
+  isAvailable     Boolean  @default(true) // 是否可售
+  isSeasonal      Boolean  @default(false) // 是否时令菜
+  
+  // 统计
+  salesCount      Int      @default(0) // 销量
+  rating          Float    @default(0) @db.Float // 评分
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  @@index([restaurantId])
+  @@index([name])
+  @@index([category])
+  @@map("dishes")
+}
+
+// ========================================
+// 饮食记录相关表
+// ========================================
+
+// 饮食记录表
+model DietRecord {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // 时间信息
+  recordDate  DateTime @default(now()) // 记录日期
+  mealType    String   @db.VarChar(20) // breakfast/lunch/dinner/snack/other
+  
+  // 食物信息
+  dishId      String?  // 关联菜品
+  dishName    String   @db.VarChar(200) // 菜品名称
+  images      Json?    // 拍照图片数组
+  
+  // 地点信息
+  restaurantId String?
+  restaurant   Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: SetNull)
+  location     String?  @db.VarChar(200) // 自定义地点
+  
+  // 份量信息
+  portion      Float    @default(1) @db.Float // 份量倍数
+  portionUnit  String?  @db.VarChar(20) // 份量单位
+  
+  // 营养信息
+  calories    Float?   @db.Float
+  protein     Float?   @db.Float
+  fat         Float?   @db.Float
+  carbs       Float?   @db.Float
+  fiber       Float?   @db.Float
+  sodium      Float?   @db.Float
+  
+  // 主观评价
+  rating      Int?     @db.TinyInt // 1-5 评分
+  mood        String?  @db.VarChar(20) // happy/sad/tired/excited/normal
+  notes       String?  @db.Text // 笔记
+  
+  // AI 识别结果
+  aiResult    Json?    // AI 识别的详细结果
+  aiConfidence Float?  @db.Float // AI 识别置信度
+  
+  // 标签
+  tags        Json?    // 自定义标签
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@index([userId, recordDate])
+  @@index([mealType])
+  @@index([recordDate])
+  @@map("diet_records")
+}
+
+// ========================================
+// 饮食计划相关表
+// ========================================
+
+// 饮食计划表
+model DietPlan {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // 基础信息
+  name        String   @db.VarChar(100) // 计划名称
+  type        String   @db.VarChar(20) // lose/gain/maintain/healthy/custom
+  description String?  @db.Text
+  
+  // 时间范围
+  startDate   DateTime
+  endDate     DateTime
+  duration    Int      // 持续天数
+  
+  // 营养目标
+  targetCalories Float  @db.Float // 每日目标热量
+  targetProtein  Float? @db.Float
+  targetFat      Float? @db.Float
+  targetCarbs    Float? @db.Float
+  
+  // 详细配置
+  config      Json?    // 具体配置：三餐分配、禁忌食材等
+  
+  // 统计数据
+  completedDays Int    @default(0) // 已完成天数
+  adherenceRate Float? @db.Float // 执行率
+  
+  // 状态
+  status      String   @default("active") @db.VarChar(20) // active/paused/completed/cancelled
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@index([userId])
+  @@index([status])
+  @@map("diet_plans")
+}
+
+// ========================================
+// 社交相关表
+// ========================================
+
+// 收藏表
+model Favorite {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurantId  String
+  restaurant    Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  
+  type          String   @db.VarChar(20) // favorite:收藏 wishlist:想去
+  
+  createdAt     DateTime @default(now())
+  
+  @@unique([userId, restaurantId])
+  @@index([userId])
+  @@index([restaurantId])
+  @@map("favorites")
+}
+
+// 评论表
+model Review {
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurantId  String
+  restaurant    Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  
+  // 评分
+  rating        Int      @db.TinyInt // 1-5
+  tasteScore    Int?     @db.TinyInt
+  envScore      Int?     @db.TinyInt
+  serviceScore  Int?     @db.TinyInt
+  
+  // 内容
+  content       String?  @db.Text
+  images        Json?    // 图片数组
+  
+  // 标签
+  tags          Json?    // ["好吃", "环境好", "服务棒"]
+  
+  // 互动数据
+  likes         Int      @default(0) // 点赞数
+  
+  // 状态
+  status        Int      @default(1) @db.TinyInt // 0:隐藏 1:正常
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  @@index([userId])
+  @@index([restaurantId])
+  @@index([rating])
+  @@index([createdAt])
+  @@map("reviews")
+}
+
+// 社交动态表
+model Post {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // 内容
+  content     String   @db.Text
+  images      Json?    // 图片数组
+  
+  // 关联信息
+  restaurantId String? // 关联餐厅
+  dishName     String? @db.VarChar(200) // 菜品名称
+  location     String? @db.VarChar(200) // 地点
+  
+  // 标签
+  tags         Json?   // 话题标签: ["#今日份的幸福", "#火锅"]
+  
+  // 互动数据
+  likes       Int      @default(0) // 点赞数
+  comments    Int      @default(0) // 评论数
+  shares      Int      @default(0) // 分享数
+  
+  // 可见性
+  visibility  String   @default("public") @db.VarChar(20) // public/friends/private
+  
+  // 状态
+  status      Int      @default(1) @db.TinyInt // 0:删除 1:正常
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@index([userId])
+  @@index([createdAt])
+  @@index([likes])
+  @@map("posts")
+}
+
+// ========================================
+// 营养数据相关表
+// ========================================
+
+// 食物营养库
+model FoodNutrition {
+  id              String   @id @default(uuid())
+  
+  // 基础信息
+  name            String   @db.VarChar(200)
+  nameEn          String?  @db.VarChar(200)
+  category        String   @db.VarChar(50) // 分类
+  
+  // 营养成分（每100g）
+  calories        Float    @db.Float
+  protein         Float    @db.Float
+  fat             Float    @db.Float
+  carbs           Float    @db.Float
+  fiber           Float?   @db.Float
+  sodium          Float?   @db.Float
+  sugar           Float?   @db.Float
+  
+  // 维生素
+  vitaminA        Float?   @db.Float
+  vitaminB1       Float?   @db.Float
+  vitaminB2       Float?   @db.Float
+  vitaminC        Float?   @db.Float
+  vitaminD        Float?   @db.Float
+  vitaminE        Float?   @db.Float
+  
+  // 矿物质
+  calcium         Float?   @db.Float
+  iron            Float?   @db.Float
+  zinc            Float?   @db.Float
+  magnesium       Float?   @db.Float
+  phosphorus      Float?   @db.Float
+  potassium       Float?   @db.Float
+  
+  // 其他信息
+  glycemicIndex   Float?   @db.Float // 升糖指数
+  waterContent    Float?   @db.Float // 水分含量
+  
+  // 标签
+  tags            Json?    // ["高蛋白", "低脂", "时令"]
+  allergens       Json?    // 过敏原
+  
+  // 数据来源
+  dataSource      String?  @db.VarChar(100) // 数据来源
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  @@index([name])
+  @@index([category])
+  @@map("food_nutrition")
+}
+
+// ========================================
+// 系统相关表
+// ========================================
+
+// 用户反馈表
+model Feedback {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  type        String   @db.VarChar(20) // bug/suggestion/complaint/praise
+  category    String?  @db.VarChar(50) // 分类
+  content     String   @db.Text
+  images      Json?    // 截图
+  contact     String?  @db.VarChar(100) // 联系方式
+  
+  // 处理状态
+  status      String   @default("pending") @db.VarChar(20) // pending/processing/resolved/closed
+  reply       String?  @db.Text // 回复内容
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@index([userId])
+  @@index([status])
+  @@map("feedbacks")
+}
+
+// 系统配置表
+model SystemConfig {
+  id          String   @id @default(uuid())
+  key         String   @unique @db.VarChar(100)
+  value       String   @db.Text
+  description String?  @db.VarChar(500)
+  type        String   @db.VarChar(20) // string/number/boolean/json
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  @@map("system_config")
+}
+
+// 推荐日志表（用于算法优化）
+model RecommendLog {
+  id            String   @id @default(uuid())
+  userId        String
+  
+  // 推荐上下文
+  location      Json?    // 位置信息
+  weather       Json?    // 天气信息
+  time          DateTime // 推荐时间
+  mealType      String?  @db.VarChar(20)
+  mood          String?  @db.VarChar(20)
+  scene         String?  @db.VarChar(20)
+  
+  // 推荐结果
+  recommendations Json   // 推荐的餐厅列表
+  algorithm      String  @db.VarChar(50) // 使用的算法
+  
+  // 用户行为
+  clickedIds     Json?   // 用户点击的餐厅ID
+  favoriteIds    Json?   // 用户收藏的餐厅ID
+  
+  // 反馈
+  feedback       String? @db.VarChar(20) // good/bad/neutral
+  
+  createdAt      DateTime @default(now())
+  
+  @@index([userId])
+  @@index([createdAt])
+  @@map("recommend_logs")
+}
